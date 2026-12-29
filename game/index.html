@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<title>Granite &amp; Glory — Curling 3D</title>
+<style>
+ body{margin:0;background:#071426;display:flex;flex-direction:column;align-items:center;font-family:Arial,sans-serif;color:#dbeafe}
+ h1{margin:10px 0 4px;font-size:22px;color:#ffd23e}
+ p{margin:2px 0 8px;font-size:14px}
+ canvas{max-width:98vw;height:auto;border-radius:10px;box-shadow:0 10px 40px #000}
+</style></head><body>
+<h1>🥌 Granite &amp; Glory — Curling 3D</h1>
+<p>Bidik: mouse / ←→ &nbsp;·&nbsp; Curl: Q/E &nbsp;·&nbsp; Tahan SPACE = power, lepas = lempar &nbsp;·&nbsp; Saat meluncur tahan SPACE/klik = sapu &nbsp;·&nbsp; R = ulang<br>
+<span style="color:#ffc51a;font-weight:bold">★ GLORY STONE emas = batu hammer terakhir tiap end — paling dekat button, skor end itu ×2!</span></p>
+<canvas id="c" width="1280" height="720"></canvas>
+<script src="game.js"></script>
+<script>
+const ctx=document.getElementById('c').getContext('2d');
+const demo=new URLSearchParams(location.search).get('demo');
+if(demo) Curling.demo(+demo);
+let audio=null;
+window.__clack=function(v){try{
+ audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+ const o=audio.createOscillator(),g=audio.createGain();
+ o.frequency.value=1800;g.gain.setValueAtTime(Math.min(.4,v*.3),audio.currentTime);
+ g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.12);
+ o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.13);
+}catch(e){}};
+let last=performance.now(),keys={};
+function frame(now){
+ const dt=Math.min(.033,(now-last)/1000);last=now;
+ if(!demo){
+   if(keys.ArrowLeft)Curling.aim(-dt*1.6);
+   if(keys.ArrowRight)Curling.aim(dt*1.6);
+   Curling.tickCharge(dt);
+   Curling.step(dt);
+ }
+ Curling.draw(ctx);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+addEventListener('keydown',e=>{
+ keys[e.key]=true;
+ if(e.key==='q'||e.key==='Q')Curling.setSpin(-1);
+ if(e.key==='e'||e.key==='E')Curling.setSpin(1);
+ if(e.key==='r'||e.key==='R')Curling.reset(true);
+ if(e.code==='Space'){e.preventDefault();Curling.charge(true);Curling.sweep(true);}
+});
+addEventListener('keyup',e=>{
+ keys[e.key]=false;
+ if(e.code==='Space'){Curling.sweep(false);Curling.release();}
+});
+const cv=document.getElementById('c');
+cv.addEventListener('mousemove',e=>{
+ const r=cv.getBoundingClientRect();
+ Curling.setAimX(((e.clientX-r.left)/r.width-.5)*3.4);
+});
+cv.addEventListener('mousedown',()=>{Curling.charge(true);Curling.sweep(true);});
+addEventListener('mouseup',()=>{Curling.sweep(false);Curling.release();});
+</script></body></html>
