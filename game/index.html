@@ -1,58 +1,89 @@
 <!DOCTYPE html>
-<html lang="id"><head><meta charset="utf-8">
-<title>Granite &amp; Glory — Curling 3D</title>
+<html lang="en"><head><meta charset="utf-8">
+<title>BUTTON SHRINK — the house shrinks after every stone</title>
 <style>
  body{margin:0;background:#071426;display:flex;flex-direction:column;align-items:center;font-family:Arial,sans-serif;color:#dbeafe}
- h1{margin:10px 0 4px;font-size:22px;color:#ffd23e}
- p{margin:2px 0 8px;font-size:14px}
- canvas{max-width:98vw;height:auto;border-radius:10px;box-shadow:0 10px 40px #000}
+ h1{margin:8px 0 2px;font-size:21px;color:#ffd23e}
+ p{margin:2px 0 8px;font-size:14px;text-align:center}
+ canvas{max-width:98vw;height:auto;border-radius:10px;box-shadow:0 10px 40px #000;touch-action:none}
 </style></head><body>
-<h1>🥌 Granite &amp; Glory — Curling 3D</h1>
-<p>Bidik: mouse / ←→ &nbsp;·&nbsp; Curl: Q/E &nbsp;·&nbsp; Tahan SPACE = power, lepas = lempar &nbsp;·&nbsp; Saat meluncur tahan SPACE/klik = sapu &nbsp;·&nbsp; R = ulang<br>
-<span style="color:#ffc51a;font-weight:bold">★ GLORY STONE emas = batu hammer terakhir tiap end — paling dekat button, skor end itu ×2!</span></p>
+<h1>BUTTON SHRINK</h1>
+<p>The house shrinks 8% after every stone — only stones inside it at the end score.<br>
+Mouse only: drag back + release to throw, hold while sliding to sweep. Q/E curl, 1-3 pick skip, R rematch, M menu.</p>
 <canvas id="c" width="1280" height="720"></canvas>
-<script src="game.js"></script>
+<script src="rules.js"></script>
+<script src="ai.js"></script>
+<script src="render.js"></script>
 <script>
-const ctx=document.getElementById('c').getContext('2d');
-const demo=new URLSearchParams(location.search).get('demo');
-if(demo) Curling.demo(+demo);
-let audio=null;
-window.__clack=function(v){try{
- audio=audio||new (window.AudioContext||window.webkitAudioContext)();
- const o=audio.createOscillator(),g=audio.createGain();
- o.frequency.value=1800;g.gain.setValueAtTime(Math.min(.4,v*.3),audio.currentTime);
- g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.12);
- o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.13);
-}catch(e){}};
-let last=performance.now(),keys={};
-function frame(now){
- const dt=Math.min(.033,(now-last)/1000);last=now;
- if(!demo){
-   if(keys.ArrowLeft)Curling.aim(-dt*1.6);
-   if(keys.ArrowRight)Curling.aim(dt*1.6);
-   Curling.tickCharge(dt);
-   Curling.step(dt);
- }
- Curling.draw(ctx);
- requestAnimationFrame(frame);
+const BS = window.ButtonShrink, R = window.ButtonShrinkRender;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const demo = new URLSearchParams(location.search).get('demo');
+if (demo) R.demo(+demo);
+let audio = null;
+function tone(freq, dur, vol, slideTo) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.setValueAtTime(freq, audio.currentTime);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audio.currentTime + dur);
+    g.gain.setValueAtTime(vol, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur + 0.02);
+  } catch (e) {}
+}
+window.__clack = v => tone(1900, 0.1, Math.min(0.35, v * 0.4));
+window.__shrinkSound = () => tone(720, 0.32, 0.16, 330); // the house deflates
+function pos(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * 1280, y: (e.clientY - r.top) / r.height * 720 };
+}
+let dragging = false;
+cv.addEventListener('pointerdown', e => {
+  const S = BS.state, p = pos(e);
+  if (S.phase === 'menu') {
+    for (let i = 0; i < 3; i++) {
+      const x = 190 + i * 320;
+      if (p.x > x && p.x < x + 280 && p.y > 280 && p.y < 490) BS.startMatch(i);
+    }
+    return;
+  }
+  if (S.phase === 'over') { BS.startMatch(BS.SKIPS.indexOf(S.skip)); return; }
+  if (S.phase === 'slide') { BS.sweep(true); return; }
+  if (S.phase === 'aim') { dragging = true; updateDrag(p); }
+});
+function updateDrag(p) {
+  const S = BS.state;
+  BS.setDrag(p);
+  const dx = BS.HACK.x - p.x, dy = BS.HACK.y - p.y;
+  S.power = Math.max(0, Math.min(1, Math.hypot(dx, dy) / 190));
+  S.aimAngle = Math.max(-0.42, Math.min(0.42, Math.atan2(dy, Math.max(40, dx))));
+}
+cv.addEventListener('pointermove', e => { if (dragging) updateDrag(pos(e)); });
+addEventListener('pointerup', () => {
+  const S = BS.state;
+  BS.sweep(false);
+  if (dragging && S.phase === 'aim') {
+    dragging = false; BS.setDrag(null);
+    if (S.power > 0.1) BS.throwStone(0, S.aimAngle, S.power, S.spin);
+    else BS.say('Drag further back for power!', 2);
+  }
+});
+addEventListener('keydown', e => {
+  const S = BS.state;
+  if (e.key >= '1' && e.key <= '3' && S.phase === 'menu') BS.startMatch(+e.key - 1);
+  if (e.key === 'q' || e.key === 'Q') BS.setSpin(-1);
+  if (e.key === 'e' || e.key === 'E') BS.setSpin(1);
+  if (e.key === 'r' || e.key === 'R') BS.startMatch(BS.SKIPS.indexOf(S.skip));
+  if (e.key === 'm' || e.key === 'M') { BS.startMatch(BS.SKIPS.indexOf(S.skip)); S.phase = 'menu'; }
+  if (e.code === 'Space') { e.preventDefault(); BS.sweep(true); }
+});
+addEventListener('keyup', e => { if (e.code === 'Space') BS.sweep(false); });
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if (!demo) BS.step(dt);
+  R.draw(ctx);
+  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-addEventListener('keydown',e=>{
- keys[e.key]=true;
- if(e.key==='q'||e.key==='Q')Curling.setSpin(-1);
- if(e.key==='e'||e.key==='E')Curling.setSpin(1);
- if(e.key==='r'||e.key==='R')Curling.reset(true);
- if(e.code==='Space'){e.preventDefault();Curling.charge(true);Curling.sweep(true);}
-});
-addEventListener('keyup',e=>{
- keys[e.key]=false;
- if(e.code==='Space'){Curling.sweep(false);Curling.release();}
-});
-const cv=document.getElementById('c');
-cv.addEventListener('mousemove',e=>{
- const r=cv.getBoundingClientRect();
- Curling.setAimX(((e.clientX-r.left)/r.width-.5)*3.4);
-});
-cv.addEventListener('mousedown',()=>{Curling.charge(true);Curling.sweep(true);});
-addEventListener('mouseup',()=>{Curling.sweep(false);Curling.release();});
 </script></body></html>

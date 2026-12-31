@@ -1,35 +1,42 @@
-# Granite & Glory — Curling 3D
+# BUTTON SHRINK — the house shrinks after every stone · 4 ends · 3 AI skips · 90-second matches
 
-[![make.fun](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125) ![rank](https://make.fun/badge/best-curling-game-20261228-2125/hollandx321-eng/curling3d-entry/rank.svg) ![reward](https://make.fun/badge/best-curling-game-20261228-2125/hollandx321-eng/curling3d-entry/reward.svg)
+[![make.fun](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 
-Complete original 3D curling game for the make.fun bounty
+Original curling game for the make.fun bounty
 https://make.fun/bounty/best-curling-game-20261228-2125
 
-![screenshots](screenshots/shot2.png)
+![screenshots](screenshots/shot1.png)
+
+## The one rule
+Every stone thrown shrinks the house by 8% (animated rings, deflating tone).
+The dashed ghost ring shows the original house; stones left outside the
+shrunken house at the end of the end are crossed out and score nothing.
+A stone that was safe three throws ago can be dead by the hammer.
 
 ## Play (offline)
 Open `game/index.html` in a desktop browser. No network requests.
 
-- Aim: mouse or ←/→ (dashed guide shows curl)
-- Curl direction: Q (left) / E (right)
-- Hold SPACE (or mouse) to charge power, release to throw
-- While the stone slides, hold SPACE / mouse to sweep — less friction, less curl, brush trail on the ice
-- R: restart match
+- Pick one of 3 AI skips: Rookie Rae (loose draws), Guard Gus (guards the
+  shrinking door), Hammer Hana (takeouts)
+- Mouse only: drag back (slingshot) for aim + power, release to throw;
+  the trajectory preview fades out — trust the curl
+- Hold the mouse while your stone slides to sweep: less friction, less
+  curl, brush trail on the ice
+- Q/E sets curl direction, R instant rematch, M back to skip menu
 
 ## Rules implemented
-4 ends, 8 stones per team per end, alternating turns vs AI (BIRU),
-hammer (last stone) shown in HUD and passes to the team that did not score,
-friction + curl physics, elastic stone collisions with clack sound,
-hog-line/short-stone removal, closest-stone scoring per end, match result screen.
-
-**★ Glory Stone:** the hammer team's last stone of every end is a solid-gold
-Glory Stone (gold body + glow + star, gold ★ pip in the HUD, gold banner when
-it is up next or in play, gold ring in the house zoom). If the Glory Stone
-finishes closest to the button, that end's points count **double (×2)**.
+4 ends, 4 stones per team per end, alternating turns, hammer (last stone)
+in the HUD and passing to the team that did not score, friction + curl
+physics, elastic stone collisions with clack sound, hog-line removal,
+closest-stone scoring inside the shrunken house only, arcade score +
+scoring-end streak with best streak saved locally, ~90-second matches.
 
 ## Files
-- `game/index.html` + `game/game.js` — the game (canvas 3D perspective projection)
-- `main.ts` — Node 22 entry check
-- `screenshots/` — real renders of the game's own draw code (demo scenes 1–4)
+- `game/rules.js` — state, shrink rule, physics, scoring
+- `game/ai.js` — the three AI skips
+- `game/render.js` — top-down sheet, ghost ring, HUD, demo scenes
+- `game/index.html` — page, mouse/keyboard input, generated sound
+- `main.ts` — hands game/ + screenshots/ to /output with dossier.json
+- `screenshots/` — real renders of the game's own draw code (demo 1–4)
 
 MIT License.
