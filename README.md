@@ -1,4 +1,4 @@
-# BUTTON SHRINK — the house shrinks after every stone · 4 ends · 3 AI skips · 90-second matches
+# BUTTON SHRINK — the house shrinks after every stone · 4 ends · 3 AI skips · 2-minute matches
 
 [![make.fun · best-curling-game-20261228-2125](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/hollandx321-eng/curling3d-entry/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
@@ -31,7 +31,7 @@ Open `game/index.html` in a desktop browser. No network requests.
 in the HUD and passing to the team that did not score, friction + curl
 physics, elastic stone collisions with clack sound, hog-line removal,
 closest-stone scoring inside the shrunken house only, arcade score +
-scoring-end streak with best streak saved locally, ~90-second matches.
+scoring-end streak with best streak saved locally, ~2-minute matches.
 
 ## Files
 - `game/rules.js` — state, shrink rule, physics, scoring

@@ -134,7 +134,7 @@ function drawMenu(ctx) {
   ctx.textAlign = 'center'; ctx.fillStyle = '#ffd23e'; ctx.font = 'bold 46px Arial';
   ctx.fillText('PICK YOUR SKIP', W / 2, 190);
   ctx.fillStyle = '#fff'; ctx.font = 'bold 21px Arial';
-  ctx.fillText('4 ends · 4 stones each · house shrinks 8% per stone · ~90-second match', W / 2, 228);
+  ctx.fillText('4 ends · 4 stones each · house shrinks 8% per stone · ~2-minute match', W / 2, 228);
   BS.SKIPS.forEach((skip, i) => {
     const x = 190 + i * 320, y = 280;
     rr(ctx, x, y, 280, 210, 18, S.skip === skip ? '#17457e' : 'rgba(16,44,82,.95)');
