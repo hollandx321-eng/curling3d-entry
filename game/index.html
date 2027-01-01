@@ -1,87 +1,118 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>BUTTON SHRINK — the house shrinks after every stone</title>
+<title>STONE SNATCHER — touch a stone, steal it</title>
 <style>
  body{margin:0;background:#071426;display:flex;flex-direction:column;align-items:center;font-family:Arial,sans-serif;color:#dbeafe}
  h1{margin:8px 0 2px;font-size:21px;color:#ffd23e}
  p{margin:2px 0 8px;font-size:14px;text-align:center}
  canvas{max-width:98vw;height:auto;border-radius:10px;box-shadow:0 10px 40px #000;touch-action:none}
 </style></head><body>
-<h1>BUTTON SHRINK</h1>
-<p>The house shrinks 8% after every stone — only stones inside it at the end score.<br>
-Mouse only: drag back + release to throw, hold while sliding to sweep. Q/E curl, 1-3 pick skip, R rematch, M menu.</p>
+<h1>STONE SNATCHER</h1>
+<p>Touch a stone, steal it — the first opponent stone your stone touches flips to your colour and scores for you.<br>
+Drag back + release to throw, hold mouse/space while sliding to sweep. Q/E curl, arrows fine-aim, P pause, R rematch, M menu.</p>
 <canvas id="c" width="1280" height="720"></canvas>
 <script src="rules.js"></script>
 <script src="ai.js"></script>
 <script src="render.js"></script>
 <script>
-const BS = window.ButtonShrink, R = window.ButtonShrinkRender;
+const SS = window.StoneSnatcher, R = window.StoneSnatcherRender;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const demo = new URLSearchParams(location.search).get('demo');
 if (demo) R.demo(+demo);
 let audio = null;
-function tone(freq, dur, vol, slideTo) {
+function tone(freq, dur, vol, slideTo, delay) {
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audio.currentTime + (delay || 0);
     const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.setValueAtTime(freq, audio.currentTime);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audio.currentTime + dur);
-    g.gain.setValueAtTime(vol, audio.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
-    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur + 0.02);
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g).connect(audio.destination); o.start(t0); o.stop(t0 + dur + 0.02);
   } catch (e) {}
 }
 window.__clack = v => tone(1900, 0.1, Math.min(0.35, v * 0.4));
-window.__shrinkSound = () => tone(720, 0.32, 0.16, 330); // the house deflates
+window.__stealSound = () => { tone(660, 0.14, 0.2, 990); tone(990, 0.2, 0.2, 1320, 0.11); }; // steal chime
 function pos(e) {
   const r = cv.getBoundingClientRect();
   return { x: (e.clientX - r.left) / r.width * 1280, y: (e.clientY - r.top) / r.height * 720 };
 }
+const inRect = (p, r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
 let dragging = false;
 cv.addEventListener('pointerdown', e => {
-  const S = BS.state, p = pos(e);
+  const S = SS.state, p = pos(e);
   if (S.phase === 'menu') {
-    for (let i = 0; i < 3; i++) {
-      const x = 190 + i * 320;
-      if (p.x > x && p.x < x + 280 && p.y > 280 && p.y < 490) BS.startMatch(i);
-    }
+    R.MENU.modes.forEach((r, i) => { if (inRect(p, r)) { S.sel.mode = i; S.menuRow = 0; } });
+    R.MENU.arenas.forEach((r, i) => { if (inRect(p, r)) { S.sel.arena = i; S.menuRow = 1; } });
+    R.MENU.skips.forEach((r, i) => { if (inRect(p, r)) { S.sel.skip = i; S.menuRow = 2; } });
+    if (inRect(p, R.MENU.start)) SS.startGame();
     return;
   }
-  if (S.phase === 'over') { BS.startMatch(BS.SKIPS.indexOf(S.skip)); return; }
-  if (S.phase === 'slide') { BS.sweep(true); return; }
-  if (S.phase === 'aim') { dragging = true; updateDrag(p); }
+  if (S.phase === 'over') {
+    if (inRect(p, R.OVER.rematch)) SS.startGame();
+    else if (inRect(p, R.OVER.menu)) SS.toMenu();
+    return;
+  }
+  if (S.phase === 'paused') { SS.togglePause(); return; }
+  if (S.phase === 'slide') { SS.sweep(true); return; }
+  if (S.phase === 'aim') { dragging = true; S.kbAim = false; updateDrag(p); }
 });
 function updateDrag(p) {
-  const S = BS.state;
-  BS.setDrag(p);
-  const dx = BS.HACK.x - p.x, dy = BS.HACK.y - p.y;
+  const S = SS.state;
+  SS.setDrag(p);
+  const dx = SS.HACK.x - p.x, dy = SS.HACK.y - p.y;
   S.power = Math.max(0, Math.min(1, Math.hypot(dx, dy) / 190));
   S.aimAngle = Math.max(-0.42, Math.min(0.42, Math.atan2(dy, Math.max(40, dx))));
 }
 cv.addEventListener('pointermove', e => { if (dragging) updateDrag(pos(e)); });
 addEventListener('pointerup', () => {
-  const S = BS.state;
-  BS.sweep(false);
+  const S = SS.state;
+  SS.sweep(false);
   if (dragging && S.phase === 'aim') {
-    dragging = false; BS.setDrag(null);
-    if (S.power > 0.1) BS.throwStone(0, S.aimAngle, S.power, S.spin);
-    else BS.say('Drag further back for power!', 2);
+    dragging = false; SS.setDrag(null);
+    if (S.power > 0.1) SS.throwStone(S.turn, S.aimAngle, S.power, S.spin);
+    else SS.say('Drag further back for power!', 2);
   }
 });
 addEventListener('keydown', e => {
-  const S = BS.state;
-  if (e.key >= '1' && e.key <= '3' && S.phase === 'menu') BS.startMatch(+e.key - 1);
-  if (e.key === 'q' || e.key === 'Q') BS.setSpin(-1);
-  if (e.key === 'e' || e.key === 'E') BS.setSpin(1);
-  if (e.key === 'r' || e.key === 'R') BS.startMatch(BS.SKIPS.indexOf(S.skip));
-  if (e.key === 'm' || e.key === 'M') { BS.startMatch(BS.SKIPS.indexOf(S.skip)); S.phase = 'menu'; }
-  if (e.code === 'Space') { e.preventDefault(); BS.sweep(true); }
+  const S = SS.state, k = e.key.toLowerCase();
+  if (S.phase === 'menu') {
+    const counts = [SS.MODES.length, SS.ARENAS.length, SS.SKIPS.length];
+    const keys = ['mode', 'arena', 'skip'];
+    if (e.key === 'ArrowUp') { S.menuRow = (S.menuRow + 2) % 3; e.preventDefault(); }
+    if (e.key === 'ArrowDown') { S.menuRow = (S.menuRow + 1) % 3; e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const d = e.key === 'ArrowRight' ? 1 : -1, key = keys[S.menuRow];
+      S.sel[key] = (S.sel[key] + d + counts[S.menuRow]) % counts[S.menuRow];
+      e.preventDefault();
+    }
+    if (k >= '1' && k <= '4') S.sel.mode = +k - 1;
+    if (e.key === 'Enter') SS.startGame();
+    return;
+  }
+  if (k === 'q') SS.setSpin(-1);
+  if (k === 'e') SS.setSpin(1);
+  if (k === 'r') SS.startGame();
+  if (k === 'm') SS.toMenu();
+  if (k === 'p') SS.togglePause();
+  if (S.phase === 'aim') { // arrow-key fine aim, Enter throws
+    if (e.key.startsWith('Arrow')) {
+      S.kbAim = true; e.preventDefault();
+      if (e.key === 'ArrowLeft') S.aimAngle = Math.max(-0.42, S.aimAngle - 0.008);
+      if (e.key === 'ArrowRight') S.aimAngle = Math.min(0.42, S.aimAngle + 0.008);
+      if (e.key === 'ArrowUp') S.power = Math.min(1, S.power + 0.02);
+      if (e.key === 'ArrowDown') S.power = Math.max(0.05, S.power - 0.02);
+    }
+    if (e.key === 'Enter' && S.kbAim) SS.throwStone(S.turn, S.aimAngle, S.power, S.spin);
+  }
+  if (e.code === 'Space') { e.preventDefault(); SS.sweep(true); }
 });
-addEventListener('keyup', e => { if (e.code === 'Space') BS.sweep(false); });
+addEventListener('keyup', e => { if (e.code === 'Space') SS.sweep(false); });
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now;
-  if (!demo) BS.step(dt);
+  if (!demo) SS.step(dt);
   R.draw(ctx);
   requestAnimationFrame(frame);
 }

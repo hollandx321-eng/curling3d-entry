@@ -1,45 +1,64 @@
-// BUTTON SHRINK — the three AI skips. Each reads the shrunken house
-// differently: Rae draws loose, Gus guards the door, Hana takes out.
+// STONE SNATCHER — the three AI skips. Rae draws loose and steals by luck,
+// Gus guards the door, Sana hunts your best stone and steals it on purpose:
+// a soft clipping touch flips it blue without knocking it out of the house.
 (function (global) {
 'use strict';
-const BS = global.ButtonShrink;
+const SS = global.StoneSnatcher;
 function gauss() { return (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; }
-function shotAt(tx, ty, speedBoost, errPx) {
-  const S = BS.state;
+function shotAt(team, tx, ty, speedBoost, errPx) {
+  const S = SS.state;
   tx += gauss() * errPx; ty += gauss() * errPx;
-  const dx = tx - BS.HACK.x, dy = ty - BS.HACK.y, d = Math.hypot(dx, dy);
-  // Speed that friction (140 px/s^2) stops right at the target, plus boost.
-  const speed = Math.sqrt(2 * 140 * d) * speedBoost;
-  const power = Math.max(0.05, Math.min(1, (speed - 360) / 320));
-  const spin = ty > BS.HOUSE.y ? -1 : 1; // curl back toward the button
-  const angle = Math.atan2(dy, dx) - spin * 0.035; // aim off for the curl
-  BS.throwStone(1, angle, power, spin);
+  const dx = tx - SS.HACK.x, dy = ty - SS.HACK.y, d = Math.hypot(dx, dy);
+  // Speed that this arena's friction stops right at the target, plus boost.
+  const speed = Math.sqrt(2 * S.arena.friction * d) * speedBoost;
+  const power = Math.max(0.05, Math.min(1, (speed - 250) / 430));
+  const spin = ty > SS.HOUSE.y ? -1 : 1; // curl back toward the button
+  const angle = Math.atan2(dy, dx) - spin * 0.035 * (S.arena.curl / 13);
+  SS.throwStone(team, angle, power, spin);
   return S;
 }
 function bestStone(team) {
-  return BS.state.stones.filter(a => a.team === team && !a.out)
-    .sort((a, b) => BS.distToButton(a) - BS.distToButton(b))[0];
+  return SS.state.stones.filter(a => a.team === team && !a.out)
+    .sort((a, b) => SS.distToButton(a) - SS.distToButton(b))[0];
 }
-function throwForSkip() {
-  const S = BS.state, skip = S.skip, lastStone = S.thrown[1] === BS.STONES_PER_END - 1;
-  const mine = bestStone(0), theirs = bestStone(1);
-  const house = BS.HOUSE, r = S.houseTo;
-  if (skip.style === 'takeout' && mine && BS.inHouse(mine) && (!theirs || BS.distToButton(mine) < BS.distToButton(theirs))) {
-    BS.say('HAMMER HANA goes for the takeout!', 2);
-    return shotAt(mine.x, mine.y, 1.22, skip.err * 0.7);
-  }
-  if (skip.style === 'guard' && !lastStone && theirs && BS.inHouse(theirs)) {
-    BS.say('GUARD GUS blocks the door of the shrinking house.', 2);
-    return shotAt(house.x - r - 64, house.y + (theirs.y - house.y) * 0.5, 1.0, skip.err);
-  }
-  if (skip.style === 'guard' && mine && BS.inHouse(mine) && lastStone) {
-    return shotAt(mine.x, mine.y, 1.16, skip.err * 0.8);
-  }
-  // Draw: aim inside where the house WILL be after this stone shrinks it.
-  const futureR = BS.houseRadius(S.thrown[0] + S.thrown[1] + 1);
-  const off = (Math.random() - 0.5) * futureR * (skip.style === 'draw' ? 1.1 : 0.55);
-  BS.say(skip.name + ' draws for the ' + Math.round(futureR / house.r0 * 100) + '% house…', 2);
-  return shotAt(house.x + (Math.random() - 0.5) * 30, house.y + off, 1.0, skip.err);
+function drawShot(team, skip, spread) {
+  const off = (Math.random() - 0.5) * SS.HOUSE.r * spread;
+  SS.say(skip.name + ' draws for the button…', 2);
+  return shotAt(team, SS.HOUSE.x + (Math.random() - 0.5) * 36, SS.HOUSE.y + off, 1.0, skip.err);
 }
-global.ButtonShrinkAI = { throwForSkip, shotAt, bestStone };
+// Soft clipping steal: aim at the edge of the victim so the touch flips it
+// but barely moves it — it stays in the house, scoring for the thief.
+function stealShot(team, skip, victim, boost) {
+  const side = victim.y >= SS.HOUSE.y ? 1 : -1;
+  SS.say(skip.name + ' goes for the STEAL on your best stone!', 2.2);
+  return shotAt(team, victim.x - 6, victim.y + side * 15, boost || 1.03, skip.err * 0.75);
+}
+function throwForTeam(team, skip) {
+  const S = SS.state, lastStone = S.thrown[team] === SS.STONES_PER_END - 1;
+  const prey = bestStone(1 - team), mine = bestStone(team);
+  const preyCounts = prey && SS.distToButton(prey) < SS.HOUSE.r + 46;
+  if (skip.style === 'snatch') {
+    // Sana: steal the best opposing stone whenever it matters.
+    if (preyCounts && (!mine || SS.distToButton(prey) <= SS.distToButton(mine) + 30)) {
+      return stealShot(team, skip, prey, lastStone ? 1.08 : 1.03);
+    }
+    return drawShot(team, skip, 0.35);
+  }
+  if (skip.style === 'guard') {
+    if (!lastStone && mine && SS.inHouse(mine)) {
+      SS.say('GUARD GUS blocks the door — steal THAT, if you can.', 2);
+      return shotAt(team, SS.HOUSE.x - SS.HOUSE.r - 58, SS.HOUSE.y + (mine.y - SS.HOUSE.y) * 0.5, 1.0, skip.err);
+    }
+    if (lastStone && preyCounts) return stealShot(team, skip, prey, 1.14); // heavy steal/takeout
+    return drawShot(team, skip, 0.55);
+  }
+  // Rookie Rae: loose draws; sometimes wanders into a steal by accident.
+  if (preyCounts && Math.random() < 0.35) {
+    SS.say('ROOKIE RAE lobs one at your stone — lucky steal?', 2);
+    return shotAt(team, prey.x, prey.y, 1.05, skip.err);
+  }
+  return drawShot(team, skip, 1.15);
+}
+function throwForSkip() { return throwForTeam(1, SS.state.skip); }
+global.StoneSnatcherAI = { throwForSkip, throwForTeam, shotAt, bestStone };
 })(typeof window !== 'undefined' ? window : globalThis);
